@@ -1,0 +1,8 @@
+[
+  {
+    "version": "0.1.0",
+    "date": "2026-12-29",
+    "title": "Initial v0.1.0 All-Weather Core & Public Dashboard",
+    "summary": "Deterministic 3-engine portfolio (CTA TSMOM + XSMOM + Funding Carry), Capital-Tier adaptive risk (100U SMALL -> 500U MEDIUM -> 3,000U LARGE), dual-container Docker isolation, two-way Telegram bot, and sanitized static dashboard."
+  }
+]

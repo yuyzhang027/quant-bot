@@ -1,0 +1,21 @@
+[Unit]
+Description=Quant Bot v0.1.0 Independent Watchdog
+After=network-online.target quant-bot.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=quant
+WorkingDirectory=/opt/quant-bot
+Environment=PYTHONUNBUFFERED=1
+Environment=MALLOC_ARENA_MAX=2
+Environment=QUANT_BOT_ROOT=/opt/quant-bot
+ExecStartPre=/bin/sleep 12
+ExecStart=/opt/quant-bot/.venv/bin/quant-bot watchdog
+Restart=always
+RestartSec=10
+MemoryMax=96M
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,21 @@
+[Unit]
+Description=Quant Bot v0.1.0 Trading Engine
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=quant
+WorkingDirectory=/opt/quant-bot
+Environment=PYTHONUNBUFFERED=1
+Environment=MALLOC_ARENA_MAX=2
+Environment=QUANT_BOT_ROOT=/opt/quant-bot
+ExecStart=/opt/quant-bot/.venv/bin/quant-bot run
+Restart=always
+RestartSec=10
+MemoryMax=256M
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

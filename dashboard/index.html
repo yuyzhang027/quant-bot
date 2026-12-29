@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quant Bot — 100U Live Public Dashboard</title>
+  <link rel="stylesheet" href="./assets/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div>
+        <div class="title-row">
+          <h1 id="project-name">Quant Bot 100U Live</h1>
+          <span class="badge badge-version" id="version-badge">v0.1.0</span>
+          <span class="badge badge-mode" id="mode-badge">PAPER</span>
+          <span class="badge badge-sample hidden" id="sample-badge">SAMPLE DATA</span>
+        </div>
+        <p class="subtitle">
+          Deterministic 3-Engine All-Weather Strategy (CTA TSMOM + XSMOM + Funding Carry) &middot; Sanitized Push-Only Feed
+        </p>
+      </div>
+      <div class="status-meta">
+        <div>Updated (UTC): <strong id="updated-at">--</strong></div>
+        <div class="status-pills">
+          <span class="pill" id="stop-coverage-pill">Stop Coverage: --</span>
+          <span class="pill" id="run-state-pill">Engine: ACTIVE</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-label">Live Equity</div>
+        <div class="kpi-value" id="kpi-equity">$--</div>
+        <div class="kpi-sub" id="kpi-initial">Initial: $100.00</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">Total Return vs BTC</div>
+        <div class="kpi-value" id="kpi-return">--%</div>
+        <div class="kpi-sub" id="kpi-btc-alpha">BTC: --% | Alpha: --%</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">Drawdown (Curr / Max)</div>
+        <div class="kpi-value" id="kpi-dd">--%</div>
+        <div class="kpi-sub" id="kpi-sharpe">Annualized Sharpe: --</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">Capital Tier</div>
+        <div class="kpi-value" id="kpi-tier">--</div>
+        <div class="tier-progress-track">
+          <div class="tier-progress-fill" id="tier-progress-fill"></div>
+        </div>
+        <div class="kpi-sub" id="kpi-tier-sub">Progress to next tier: --%</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">Execution Quality</div>
+        <div class="kpi-value" id="kpi-maker">--%</div>
+        <div class="kpi-sub" id="kpi-netting">Maker Ratio | Netting Saved: $--</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">Exposure &amp; Free Margin</div>
+        <div class="kpi-value" id="kpi-exposure">--%</div>
+        <div class="kpi-sub" id="kpi-free-margin">Net: --% | Free Margin: --%</div>
+      </div>
+    </section>
+
+    <section class="charts-grid">
+      <div class="card chart-card">
+        <div class="card-header">
+          <h2>Cumulative Return (%) — Strategy vs BTC Buy-and-Hold</h2>
+          <div class="legend">
+            <span class="legend-item"><i class="dot dot-strat"></i>Strategy</span>
+            <span class="legend-item"><i class="dot dot-btc"></i>BTC Benchmark</span>
+          </div>
+        </div>
+        <div id="return-chart" class="chart-box"></div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="card-header">
+          <h2>Underwater Drawdown (%)</h2>
+          <span class="card-hint">Peak-to-trough decline over time</span>
+        </div>
+        <div id="drawdown-chart" class="chart-box"></div>
+      </div>
+    </section>
+
+    <section class="bottom-grid">
+      <div class="card">
+        <div class="card-header">
+          <h2>Three-Engine Target Allocation</h2>
+          <span class="card-hint">Adaptive by Capital Tier</span>
+        </div>
+        <div id="engine-bars" class="engine-bars"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Open Positions (Sanitized)</h2>
+          <span class="card-hint">Direction &amp; Weight % only (no qty / order IDs / liq price)</span>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Side</th>
+              <th>Weight</th>
+              <th>Unrealized</th>
+              <th>Exchange Stop</th>
+            </tr>
+          </thead>
+          <tbody id="positions-body">
+            <tr><td colspan="5" class="muted">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card changelog-card">
+      <div class="card-header">
+        <h2>AI-Assisted Iteration Changelog</h2>
+        <span class="card-hint">Deterministic code milestones only; zero LLM live trade execution</span>
+      </div>
+      <div id="changelog-list" class="changelog-list"></div>
+    </section>
+
+    <footer class="footer">
+      <span>Open-source research &amp; engineering log. Not financial advice.</span>
+      <span>Zero credentials, host IPs, or account identifiers are exposed in this static feed.</span>
+    </footer>
+  </div>
+
+  <script src="./assets/app.js"></script>
+</body>
+</html>

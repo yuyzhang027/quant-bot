@@ -1,0 +1,83 @@
+{
+  "meta": {
+    "project_name": "Quant Bot 100U Live",
+    "version": "0.1.0",
+    "mode": "sample",
+    "updated_at_ms": 1798545600000,
+    "updated_at_utc": "2026-12-29T12:00:00Z",
+    "initial_capital_usd": 100.0,
+    "tier_thresholds_usd": {
+      "small_upper": 500.0,
+      "large_lower": 3000.0
+    }
+  },
+  "summary": {
+    "equity_usd": 104.85,
+    "total_return_pct": 4.85,
+    "current_drawdown_pct": 0.42,
+    "max_drawdown_pct": 2.15,
+    "btc_benchmark_return_pct": -1.8,
+    "alpha_vs_btc_pct": 6.65,
+    "sharpe_annualized": 1.68,
+    "tier": "SMALL",
+    "tier_progress_pct": 21.0,
+    "drawdown_throttle_active": false,
+    "trading_paused": false,
+    "stop_loss_coverage_pct": 100.0,
+    "open_positions_count": 3
+  },
+  "execution_quality": {
+    "maker_fill_ratio_pct": 78.4,
+    "maker_filled_usd": 612.0,
+    "taker_filled_usd": 168.5,
+    "saved_crossed_notional_usd": 195.0
+  },
+  "allocation": {
+    "gross_exposure_pct": 82.0,
+    "net_exposure_pct": -14.5,
+    "free_margin_pct": 74.2,
+    "engine_weights": {
+      "tsmom": 0.6,
+      "xsmom": 0.4,
+      "carry": 0.0
+    },
+    "positions_summary": [
+      {
+        "symbol": "ETHUSDT",
+        "side": "LONG",
+        "weight_pct": 33.8,
+        "unrealized_pnl_pct": 1.24,
+        "stop_protected": true
+      },
+      {
+        "symbol": "XRPUSDT",
+        "side": "SHORT",
+        "weight_pct": 28.2,
+        "unrealized_pnl_pct": 2.65,
+        "stop_protected": true
+      },
+      {
+        "symbol": "SOLUSDT",
+        "side": "SHORT",
+        "weight_pct": 20.0,
+        "unrealized_pnl_pct": -0.35,
+        "stop_protected": true
+      }
+    ]
+  },
+  "series": [
+    { "ts": 1798200000000, "iso": "2026-12-25T12:00:00Z", "equity_usd": 100.0, "return_pct": 0.0, "drawdown_pct": 0.0, "btc_return_pct": 0.0, "tier": "SMALL" },
+    { "ts": 1798286400000, "iso": "2026-12-26T12:00:00Z", "equity_usd": 100.62, "return_pct": 0.62, "drawdown_pct": 0.0, "btc_return_pct": -0.4, "tier": "SMALL" },
+    { "ts": 1798372800000, "iso": "2026-12-27T12:00:00Z", "equity_usd": 102.15, "return_pct": 2.15, "drawdown_pct": 0.0, "btc_return_pct": -1.1, "tier": "SMALL" },
+    { "ts": 1798459200000, "iso": "2026-12-28T12:00:00Z", "equity_usd": 105.29, "return_pct": 5.29, "drawdown_pct": 0.0, "btc_return_pct": -2.3, "tier": "SMALL" },
+    { "ts": 1798545600000, "iso": "2026-12-29T12:00:00Z", "equity_usd": 104.85, "return_pct": 4.85, "drawdown_pct": 0.42, "btc_return_pct": -1.8, "tier": "SMALL" }
+  ],
+  "changelog": [
+    {
+      "version": "0.1.0",
+      "date": "2026-12-29",
+      "title": "All-Weather 3-Engine Core & Public Dashboard Release",
+      "summary": "Layered architecture (core / integrations / dashboard / deploy), CTA TSMOM + XSMOM + Funding Carry, Capital-Tier adaptive risk, two-way Telegram bot, and sanitized static dashboard."
+    }
+  ]
+}

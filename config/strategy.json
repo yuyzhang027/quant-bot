@@ -1,0 +1,83 @@
+{
+  "exchange": "binance_usdm",
+  "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "BNBUSDT",
+    "XRPUSDT",
+    "DOGEUSDT"
+  ],
+  "timeframe": "4h",
+  "tsmom": {
+    "enabled": true,
+    "horizons": [42, 84, 180, 360],
+    "vol_lookback_bars": 60,
+    "min_ann_vol": 0.25,
+    "target_annual_vol": 0.24,
+    "max_weight_per_symbol": 0.60,
+    "max_gross_leverage": 2.0,
+    "rebalance_bars": 6,
+    "rebalance_deadband": 0.25,
+    "emergency_stop_atr": 4.5
+  },
+  "momentum": {
+    "enabled": true,
+    "lookback_windows": [42, 84, 126],
+    "vol_lookback_bars": 42,
+    "rebalance_bars": 30,
+    "leg_notional_ratio": 0.50,
+    "leg_leverage": 2.0,
+    "leg_stop_loss_pct": 0.15
+  },
+  "capital_tiers": {
+    "small_upper_usd": 500.0,
+    "large_lower_usd": 3000.0,
+    "btc_unlock_equity_usd": 450.0,
+    "tier_override": "AUTO",
+    "enable_smooth_transition": true,
+    "enable_drawdown_throttle": true
+  },
+  "portfolio": {
+    "enable_multi_strategy": true,
+    "vol_lookback_days": 30,
+    "min_sleeve_weight": 0.15,
+    "max_sleeve_weight": 0.65,
+    "min_rebalance_notional_usd": 10.0
+  },
+  "risk": {
+    "initial_equity": 100.0,
+    "risk_per_trade_pct": 0.02,
+    "max_leverage_per_position": 3.0,
+    "max_total_leverage": 4.0,
+    "max_concurrent_positions": 6,
+    "max_margin_utilization": 0.85,
+    "max_daily_loss_pct": 0.08,
+    "max_drawdown_pct": 0.35,
+    "min_equity_floor": 20.0
+  },
+  "execution": {
+    "taker_fee_rate": 0.0005,
+    "maker_fee_rate": 0.0002,
+    "slippage_rate": 0.0005,
+    "maintenance_margin_rate": 0.005,
+    "default_leverage_setting": 3,
+    "margin_type": "ISOLATED",
+    "poll_interval_seconds": 30,
+    "use_maker_chase": true,
+    "maker_chase_attempts": 3,
+    "maker_chase_wait_seconds": 1.5
+  },
+  "watchdog": {
+    "max_heartbeat_age_seconds": 180,
+    "emergency_stop_loss_pct": 0.08,
+    "poll_interval_seconds": 60,
+    "auto_restart_systemd_unit": ""
+  },
+  "reporting": {
+    "snapshot_interval_seconds": 3600,
+    "project_name": "Quant Bot 100U Live",
+    "expose_position_symbols": true,
+    "max_series_points": 2000
+  }
+}

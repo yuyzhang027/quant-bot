@@ -1,0 +1,22 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+config/local.*
+
+# Python & virtualenvs
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# Runtime data, logs, state, reports & live dashboard feeds
+/data/
+/logs/
+/state/
+/reports/
+dashboard/data/live_metrics.json
+.DS_Store
