@@ -913,9 +913,11 @@ class PortfolioRunner:
                         f"Portfolio loop error ({type(exc).__name__}): {exc}",
                         throttle_key="runner_err",
                     )
-                for _ in range(self.config.execution.poll_interval_seconds):
+                for sec in range(self.config.execution.poll_interval_seconds):
                     if self._stop_requested:
                         break
+                    if sec > 0 and sec % 3 == 0:
+                        self.telegram.poll_commands(self._telegram_handlers())
                     time.sleep(1.0)
             return {"stopped": True}
         finally:

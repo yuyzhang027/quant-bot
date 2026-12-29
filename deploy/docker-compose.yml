@@ -3,7 +3,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
-    image: quant-bot:0.1.0
+    image: quant-bot:0.1.1
     container_name: quant-bot-trader
     init: true
     restart: unless-stopped
@@ -39,7 +39,7 @@ services:
         max-file: "5"
 
   watchdog:
-    image: quant-bot:0.1.0
+    image: quant-bot:0.1.1
     container_name: quant-bot-watchdog
     init: true
     restart: unless-stopped

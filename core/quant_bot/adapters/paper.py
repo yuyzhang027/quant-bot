@@ -289,10 +289,16 @@ class PaperGateway:
     def fetch_recent_funding(self, symbol: str, limit: int = 30) -> pd.DataFrame:
         return self.market.fetch_recent_funding(symbol, limit=limit)
 
+    def _reload_from_disk(self) -> None:
+        """Reload persisted paper state so out-of-process containers (e.g. watchdog) stay in sync."""
+        self.broker.load()
+
     def get_balances(self) -> tuple[float, float]:
+        self._reload_from_disk()
         return self.broker.equity(self._last_prices), self.broker.cash
 
     def get_open_positions(self) -> dict[str, dict[str, Any]]:
+        self._reload_from_disk()
         out: dict[str, dict[str, Any]] = {}
         for sym, pos in self.broker.positions.items():
             mp = self._last_prices.get(sym, pos.entry_price)
@@ -310,6 +316,7 @@ class PaperGateway:
         return out
 
     def get_open_orders(self, symbol: str | None = None) -> list[dict[str, Any]]:
+        self._reload_from_disk()
         rows = []
         for sym, p in self.broker.positions.items():
             if symbol is None or sym == symbol:

@@ -13,7 +13,7 @@ import httpx
 from quant_bot.adapters.base import OrderStatusSnapshot, PostOnlyRejectedError
 from quant_bot.adapters.binance import BinanceAPIError, BinanceFuturesClient
 from quant_bot.adapters.hyperliquid import format_hl_price, to_hl_coin
-from quant_bot.adapters.paper import PaperBroker
+from quant_bot.adapters.paper import PaperBroker, PaperGateway
 from quant_bot.cli import build_parser
 from quant_bot.core.config import BotConfig, EnvSettings
 from quant_bot.core.models import Side, SymbolSpec
@@ -305,3 +305,36 @@ def test_cli_build_parser_all_v01_commands() -> None:
     assert parser.parse_args(["export-metrics", "--push"]).push is True
     assert parser.parse_args(["run", "--once"]).once is True
     assert parser.parse_args(["watchdog", "--once"]).once is True
+
+
+def test_paper_gateway_reloads_cross_process_state(tmp_path: Path) -> None:
+    cfg = BotConfig(symbols=["SOLUSDT"])
+    state_p = tmp_path / "paper_state.json"
+    trades_p = tmp_path / "trades.csv"
+    spec = SymbolSpec("SOLUSDT", 0.01, 0.01, 0.01, 5.0)
+
+    # Separate instances simulate trader container and watchdog container sharing /app/state
+    trader_broker = PaperBroker(cfg, state_p, trades_p)
+    watchdog_broker = PaperBroker(cfg, state_p, trades_p)
+    watchdog_gw = PaperGateway(market=None, broker=watchdog_broker)  # type: ignore[arg-type]
+
+    assert watchdog_gw.get_open_positions() == {}
+
+    ok, _, _ = trader_broker.open_position(
+        symbol="SOLUSDT",
+        side="LONG",
+        mark_price=100.0,
+        stop_price=95.0,
+        spec=spec,
+        mark_prices={"SOLUSDT": 100.0},
+    )
+    assert ok is True
+
+    # Watchdog gateway must automatically reload disk state without restarting
+    wd_positions = watchdog_gw.get_open_positions()
+    assert "SOLUSDT" in wd_positions
+    assert wd_positions["SOLUSDT"]["side"] == "LONG"
+    wd_orders = watchdog_gw.get_open_orders("SOLUSDT")
+    assert len(wd_orders) == 1 and wd_orders[0]["is_stop"] is True
+    _, wd_cash = watchdog_gw.get_balances()
+    assert wd_cash < 100.0

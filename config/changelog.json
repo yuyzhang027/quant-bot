@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.1.1",
+    "date": "2026-12-29",
+    "title": "Cross-Container Paper Sync, 3s Telegram Response & tzdata",
+    "summary": "Reload paper_state.json in PaperGateway so trader and watchdog containers stay synchronized; poll Telegram commands every 3s during runner sleep; install tzdata explicitly in Dockerfile."
+  },
+  {
     "version": "0.1.0",
     "date": "2026-12-29",
     "title": "Initial v0.1.0 All-Weather Core & Public Dashboard",
