@@ -14,7 +14,7 @@
 | `public_metrics_binance_live.jsonl` | 全期权益、回撤、BTC 标记价格 |
 | `heartbeat_binance_live.json` | 判断是否熔断，核对交易场所、模式和时间 |
 
-每份数据只对应一个运行账户。模拟盘使用 `--tag paper` 和后缀 `_paper`，测试网使用 `--tag binance_testnet` 和后缀 `_binance_testnet`。请为不同账户、模式和重置后的实验使用不同缓存及站点。不要混用历史文件。
+每份数据只对应一个运行账户。模拟盘使用 `--tag paper` 和后缀 `_paper`，币安测试网使用 `--tag binance_testnet`（后缀 `_binance_testnet`），Hyperliquid 使用 `--tag hyperliquid_live` 或 `--tag hyperliquid_testnet`（对应后缀 `_hyperliquid_live` / `_hyperliquid_testnet`）。请为不同账户、模式和重置后的实验使用不同缓存及站点。不要混用历史文件。
 
 ## 2. 先在本机预览
 
