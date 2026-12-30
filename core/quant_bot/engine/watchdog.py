@@ -13,7 +13,7 @@ from typing import Any
 import httpx
 
 from integrations.telegram.bot import TelegramBot
-from quant_bot.adapters.base import ExchangeGateway
+from quant_bot.adapters.base import ExchangeGateway, protects_position
 from quant_bot.adapters.binance import BinanceAPIError
 from quant_bot.adapters.factory import RunMode, VenueType, build_gateway
 from quant_bot.core.config import BotConfig, EnvSettings
@@ -198,7 +198,10 @@ class WatchdogDaemon:
                     self.logger.error("Systemd auto-restart failed for %s: %s", unit, exc)
 
         # 2. Naked-Position Protective-Stop Audit
-        stop_symbols = {o["symbol"] for o in open_orders if o.get("is_stop")}
+        stop_symbols = {
+            o["symbol"] for o in open_orders
+            if o["symbol"] in positions and protects_position(o, positions[o["symbol"]])
+        }
         repaired_stops: list[str] = []
         for sym, pinfo in positions.items():
             if sym not in stop_symbols:

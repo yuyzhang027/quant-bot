@@ -15,7 +15,7 @@ import pandas as pd
 from integrations.publisher.static_site import StaticMetricsPublisher
 from integrations.telegram.bot import TelegramBot
 from quant_bot import __version__
-from quant_bot.adapters.base import ExchangeGateway
+from quant_bot.adapters.base import ExchangeGateway, protects_position
 from quant_bot.adapters.factory import RunMode, VenueType, build_gateway
 from quant_bot.adapters.market_data import TIMEFRAME_MS
 from quant_bot.backtest.drift import LiveDriftMonitor, SleeveBaseline, TradeObservation
@@ -802,7 +802,7 @@ class PortfolioRunner:
             open_orders = self.gateway.get_open_orders()
             stops_by_sym: dict[str, list[dict[str, Any]]] = {}
             for o in open_orders:
-                if o.get("is_stop"):
+                if o["symbol"] in real_positions and protects_position(o, real_positions[o["symbol"]]):
                     stops_by_sym.setdefault(o["symbol"], []).append(o)
 
             for sym, pinfo in real_positions.items():
@@ -829,7 +829,8 @@ class PortfolioRunner:
                     if abs(desired_stop - curr_stop_px) > px_mark * 0.005:
                         needs_replace = True
                 if needs_replace:
-                    self.gateway.cancel_all_orders(sym)
+                    if existing_stops:
+                        self.gateway.cancel_all_orders(sym)
                     self.gateway.place_protective_stop(
                         symbol=sym,
                         position_side=side,

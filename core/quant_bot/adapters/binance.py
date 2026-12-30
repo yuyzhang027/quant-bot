@@ -338,16 +338,12 @@ class BinanceFuturesClient:
     def get_open_orders(self, symbol: str | None = None) -> list[dict[str, Any]]:
         params = {"symbol": symbol} if symbol else {}
         std_orders = self._signed_request("GET", "/fapi/v1/openOrders", params)
-        orders_list: list[dict[str, Any]] = list(std_orders) if isinstance(std_orders, list) else []
-        try:
-            algo_raw = self._signed_request("GET", "/fapi/v1/openAlgoOrders", params)
-            if isinstance(algo_raw, list):
-                orders_list.extend(algo_raw)
-            elif isinstance(algo_raw, dict) and isinstance(algo_raw.get("orders"), list):
-                orders_list.extend(algo_raw["orders"])
-        except BinanceAPIError:
-            pass
-        return orders_list
+        algo = self._signed_request("GET", "/fapi/v1/openAlgoOrders", params)
+        if isinstance(algo, dict):
+            algo = algo.get("orders")
+        if not isinstance(std_orders, list) or not isinstance(algo, list):
+            raise ValueError("Incomplete Binance order book")
+        return [*std_orders, *algo]
 
 
 class BinanceGateway:
@@ -397,7 +393,13 @@ class BinanceGateway:
                     "side": r.get("side", ""),
                     "type": otype,
                     "stop_price": trig_px,
-                    "is_stop": otype in ("STOP_MARKET", "STOP", "TAKE_PROFIT_MARKET"),
+                    "is_stop": otype == "STOP_MARKET"
+                    and (r.get("algoStatus") or r.get("status")) in ("NEW", "PARTIALLY_FILLED"),
+                    "position_side": r.get("positionSide", "BOTH"),
+                    "close_position": str(r.get("closePosition")).lower() == "true",
+                    "reduce_only": str(r.get("reduceOnly")).lower() == "true",
+                    "remaining_qty": float(r.get("quantity") or r.get("origQty") or 0)
+                    - float(r.get("executedQty") or 0),
                 }
             )
         return normalized
