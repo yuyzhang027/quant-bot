@@ -12,7 +12,13 @@ from quant_bot.reporting.public_metrics import assert_sanitized_payload
 
 HOUR = 3_600_000
 ROOT = Path(__file__).resolve().parents[2]
-TAGS = ("binance_live", "binance_testnet", "paper")
+TAGS = (
+    "binance_live",
+    "binance_testnet",
+    "hyperliquid_live",
+    "hyperliquid_testnet",
+    "paper",
+)
 
 
 def number(value):
@@ -23,12 +29,14 @@ def number(value):
 
 def observation(data, heartbeat, tag, now):
     meta, summary, alloc = data["meta"], data["summary"], data["allocation"]
-    mode = tag.split("_")[-1]
+    venue, _, mode = tag.partition("_")
+    if not mode:
+        venue, mode = "", tag
     ts = number(meta["updated_at_ms"])
     if (
         meta["mode"] != mode
         or heartbeat["mode"] != mode
-        or (mode != "paper" and heartbeat["venue"] != "binance")
+        or (mode != "paper" and heartbeat["venue"] != venue)
         or abs(number(heartbeat["timestamp_ms"]) - ts) > 300_000
         or not 0 < ts <= now
     ):
@@ -44,7 +52,7 @@ def observation(data, heartbeat, tag, now):
     positions = []
     for row in alloc["positions_summary"]:
         symbol, side = row["symbol"], row["side"]
-        if not re.fullmatch(r"[A-Z0-9]{1,16}USDT", symbol) or side not in (
+        if not re.fullmatch(r"[A-Z0-9]{1,16}USD[TC]", symbol) or side not in (
             "LONG",
             "SHORT",
         ):

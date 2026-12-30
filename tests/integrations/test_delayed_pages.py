@@ -181,3 +181,56 @@ def test_publish_only_static_assets_and_retry(tmp_path):
         "data/metrics.sample.json",
     }
     assert "SHORT" in git("show", "gh-pages:data/feed.json")
+
+
+def test_hyperliquid_delayed_collection_and_venue_mismatch(tmp_path):
+    hl_tag = "hyperliquid_live"
+    obj = dict(
+        meta=dict(
+            updated_at_ms=T, mode="live", version="0.1.0", initial_capital_usd=100
+        ),
+        summary=dict(
+            tier="SMALL",
+            trading_paused=False,
+            drawdown_throttle_active=False,
+            open_positions_count=1,
+        ),
+        allocation=dict(
+            positions_summary=[dict(symbol="ETHUSDC", side="LONG", weight_pct=22.5)],
+            engine_weights={"tsmom": 0.6, "xsmom": 0.4},
+            gross_exposure_pct=22.5,
+            net_exposure_pct=22.5,
+            free_margin_pct=85,
+        ),
+        execution_quality=dict(maker_fill_ratio_pct=82),
+    )
+    (tmp_path / f"public_metrics_{hl_tag}.json").write_text(json.dumps(obj))
+    (tmp_path / f"public_metrics_{hl_tag}.jsonl").write_text(
+        json.dumps(dict(ts=T, btc_price=100, equity_usd=102, drawdown_pct=0.5)) + "\n"
+    )
+    # Wrong venue in heartbeat must be rejected
+    (tmp_path / f"heartbeat_{hl_tag}.json").write_text(
+        json.dumps(
+            dict(mode="live", venue="binance", timestamp_ms=T, kill_switch_active=False)
+        )
+    )
+    cache = tmp_path / "private"
+    with pytest.raises(ValueError, match="mismatch"):
+        collect(tmp_path, cache, hl_tag, T)
+
+    # Matching Hyperliquid heartbeat succeeds after 1h embargo
+    (tmp_path / f"heartbeat_{hl_tag}.json").write_text(
+        json.dumps(
+            dict(
+                mode="live",
+                venue="hyperliquid",
+                timestamp_ms=T,
+                kill_switch_active=False,
+            )
+        )
+    )
+    assert collect(tmp_path, cache, hl_tag, T) is None
+    feed = collect(tmp_path, cache, hl_tag, T + HOUR)
+    assert feed is not None
+    assert feed["mode"] == "live"
+    assert feed["snapshot"]["positions"][0]["symbol"] == "ETHUSDC"
