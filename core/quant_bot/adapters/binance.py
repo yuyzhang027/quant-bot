@@ -85,7 +85,6 @@ class BinanceFuturesClient:
         method: str,
         path: str,
         params: dict[str, Any] | None = None,
-        retry_on_network_error: bool = True,
     ) -> Any:
         method_up = method.upper()
         last_exc: Exception | None = None
@@ -106,7 +105,7 @@ class BinanceFuturesClient:
                 resp = self._client.request(method_up, url)
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 last_exc = exc
-                if not retry_on_network_error or attempt == self.max_retries - 1:
+                if method_up != "GET" or attempt == self.max_retries - 1:
                     raise
                 time.sleep(0.8 * (2**attempt))
                 continue
@@ -141,8 +140,12 @@ class BinanceFuturesClient:
                 time.sleep(1.0 * (2**attempt))
                 continue
 
-            # Transient rate limit or exchange 5xx
-            if resp.status_code in (418, 429, 500, 502, 503, 504) and attempt < self.max_retries - 1:
+            # Only replay reads. A failed response can follow a successful write.
+            if (
+                method_up == "GET"
+                and resp.status_code in (418, 429, 500, 502, 503, 504)
+                and attempt < self.max_retries - 1
+            ):
                 time.sleep(1.0 * (2**attempt))
                 continue
 
@@ -220,22 +223,25 @@ class BinanceFuturesClient:
         order_params = dict(params)
         order_params["newClientOrderId"] = client_id
         try:
-            return self._signed_request(
-                "POST",
-                "/fapi/v1/order",
-                order_params,
-                retry_on_network_error=False,
-            )
-        except (httpx.TimeoutException, httpx.TransportError):
-            existing = self.get_order_by_client_id(symbol, client_id)
-            if existing is not None:
-                return existing
-            return self._signed_request(
-                "POST",
-                "/fapi/v1/order",
-                order_params,
-                retry_on_network_error=False,
-            )
+            return self._signed_request("POST", "/fapi/v1/order", order_params)
+        except (httpx.TransportError, BinanceAPIError) as exc:
+            if isinstance(exc, BinanceAPIError) and not (
+                exc.is_upstream_timeout or exc.status_code >= 500 or exc.code == -1006
+            ):
+                raise
+            # A newly accepted order can briefly be absent from the query endpoint.
+            # Never use -2013 as permission to replay an ambiguous submission.
+            for attempt in range(self.max_retries):
+                if attempt:
+                    time.sleep(0.5 * 2 ** (attempt - 1))
+                existing = self.get_order_by_client_id(symbol, client_id)
+                if existing is not None:
+                    return existing
+            raise BinanceAPIError(
+                code=-1007,
+                message=f"Order execution unconfirmed for {symbol} ({client_id}); reconcile before retrying",
+                status_code=503,
+            ) from exc
 
     def place_market_order(
         self,
