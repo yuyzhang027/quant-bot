@@ -184,7 +184,7 @@ def _cmd_export_metrics(args: argparse.Namespace) -> None:
     src_json = root / "state" / f"public_metrics_{tag}.json"
     if not src_json.exists():
         raise FileNotFoundError(
-            f"No sanitized snapshot found at {src_json}. Run `quant-bot run --once` first."
+            f"No local snapshot found at {src_json}. Check the source mode and state directory."
         )
     with src_json.open("r", encoding="utf-8") as f:
         payload = json.load(f)
@@ -192,7 +192,7 @@ def _cmd_export_metrics(args: argparse.Namespace) -> None:
     out_path = Path(
         args.output
         or env.public_metrics_output_path
-        or (root / "dashboard" / "data" / "live_metrics.json")
+        or (root / "state" / f"export_{tag}.json")
     )
     repo_dir = Path(env.public_metrics_repo_dir) if env.public_metrics_repo_dir else None
     pub = StaticMetricsPublisher(
@@ -352,11 +352,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_rev.add_argument("--save", action="store_true", help="Write report into reports/")
     p_rev.set_defaults(func=_cmd_review)
 
-    p_exp = sub.add_parser("export-metrics", help="Export sanitized public metrics JSON for dashboard")
+    p_exp = sub.add_parser("export-metrics", help="Export a local, undelayed snapshot for inspection")
     p_exp.add_argument("--venue", choices=["binance", "hyperliquid"], default=None)
     p_exp.add_argument("--mode", choices=["paper", "testnet", "live"], default=None)
     p_exp.add_argument("--output", default=None, help="Target JSON path")
-    p_exp.add_argument("--push", action="store_true", help="Commit & push inside PUBLIC_METRICS_REPO_DIR")
+    p_exp.add_argument("--push", action="store_true", help="Disabled. Use integrations.publisher.pages instead")
     p_exp.set_defaults(func=_cmd_export_metrics)
 
     p_tg = sub.add_parser("telegram-test", help="Send a test Telegram message using .env settings")

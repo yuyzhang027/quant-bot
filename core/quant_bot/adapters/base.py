@@ -21,6 +21,25 @@ class OrderStatusSnapshot:
     avg_price: float
 
 
+def protects_position(order: dict[str, Any], position: dict[str, Any]) -> bool:
+    """Check an open stop against the actual position, not just its symbol."""
+    if not order.get("is_stop") or order.get("type") != "STOP_MARKET":
+        return False
+    side = position["side"]
+    if order.get("side") != ("SELL" if side == "LONG" else "BUY"):
+        return False
+    if order.get("position_side", "BOTH") not in ("BOTH", side):
+        return False
+    trigger = float(order.get("stop_price") or 0)
+    mark = float(position.get("mark_price") or 0)
+    if not (0 < trigger < mark if side == "LONG" else 0 < mark < trigger):
+        return False
+    # Binance exposes close-all or quantity-specific reduce-only protection.
+    if "close_position" in order and not order["close_position"]:
+        return bool(order["reduce_only"] and order["remaining_qty"] >= float(position["qty"]))
+    return True
+
+
 class ExchangeGateway(Protocol):
     venue_name: str
 

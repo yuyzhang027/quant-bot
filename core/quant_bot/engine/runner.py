@@ -15,12 +15,13 @@ import pandas as pd
 from integrations.publisher.static_site import StaticMetricsPublisher
 from integrations.telegram.bot import TelegramBot
 from quant_bot import __version__
-from quant_bot.adapters.base import ExchangeGateway
+from quant_bot.adapters.base import ExchangeGateway, protects_position
 from quant_bot.adapters.factory import RunMode, VenueType, build_gateway
 from quant_bot.adapters.market_data import TIMEFRAME_MS
 from quant_bot.backtest.drift import LiveDriftMonitor, SleeveBaseline, TradeObservation
 from quant_bot.core.config import BotConfig, EnvSettings
 from quant_bot.core.models import Side, SymbolSpec
+from quant_bot.engine.flatten import reconcile_exits
 from quant_bot.engine.smart_order import SmartOrderExecutor
 from quant_bot.portfolio.allocator import PositionNetter, SleeveTargetPosition
 from quant_bot.portfolio.capital_tiers import (
@@ -203,6 +204,7 @@ class PortfolioRunner:
         self.day_start_equity: float = config.risk.initial_equity
         self.current_utc_day: int = int(time.time() // 86400)
         self.initialized: bool = False
+        self.pending_exits: dict[str, str] = {}
         self.kill_switch_active: bool = False
         self.kill_switch_reason: str | None = None
         self.trading_paused: bool = False
@@ -241,6 +243,7 @@ class PortfolioRunner:
         self.day_start_equity = float(raw.get("day_start_equity", self.day_start_equity))
         self.current_utc_day = int(raw.get("current_utc_day", self.current_utc_day))
         self.initialized = bool(raw.get("initialized", True))
+        self.pending_exits = dict(raw.get("pending_exits", {}))
         self.kill_switch_active = bool(raw.get("kill_switch_active", False))
         self.kill_switch_reason = raw.get("kill_switch_reason")
         self.trading_paused = bool(raw.get("trading_paused", False))
@@ -276,6 +279,7 @@ class PortfolioRunner:
             "current_utc_day": self.current_utc_day,
             "kill_switch_active": self.kill_switch_active,
             "kill_switch_reason": self.kill_switch_reason,
+            "pending_exits": self.pending_exits,
             "trading_paused": self.trading_paused,
             "last_processed_candle_ms": self.last_processed_candle_ms,
             "tsmom_bars_since_rebalance": self.tsmom_bars_since_rebalance,
@@ -562,29 +566,29 @@ class PortfolioRunner:
             if not self.kill_switch_active:
                 self.kill_switch_active = True
                 self.kill_switch_reason = hard_halt_reason
-                for sym, pinfo in list(real_positions.items()):
-                    spec = self.specs.get(sym)
-                    if spec:
-                        close_side = "SELL" if pinfo["side"] == "LONG" else "BUY"
-                        self.gateway.cancel_all_orders(sym)
-                        self.gateway.place_market_order(
-                            sym, close_side, float(pinfo["qty"]), spec, reduce_only=True
-                        )
                 self.sleeve_positions["tsmom"].clear()
                 self.sleeve_positions["xsmom"].clear()
                 self.tsmom_weights.clear()
+                # Latch the halt on disk before the first exchange side effect.
                 self._save_state()
-                self._notify(
-                    f"KILL SWITCH ({hard_halt_reason}): Eq={total_eq:.2f}U Peak={self.peak_equity:.2f}U. "
-                    f"Flattened all positions."
-                )
-            self._write_heartbeat(total_eq, avail_cash, profile, active_symbols, 0)
+                self._write_heartbeat(total_eq, avail_cash, profile, active_symbols, len(real_positions))
+                self._notify(f"KILL SWITCH ({hard_halt_reason}): Eq={total_eq:.2f}U. Entries disabled.")
+            previous_count = len(real_positions)
+            real_positions = reconcile_exits(
+                self.gateway, self.specs, real_positions, self.pending_exits, self._save_state, self.logger
+            )
+            self._last_positions_cache = dict(real_positions)
+            if real_positions:
+                self._notify(f"HALTED: {len(real_positions)} residual position(s).", throttle_key="residual")
+            elif previous_count:
+                self._notify("HALTED: verified no open positions.")
+            self._write_heartbeat(total_eq, avail_cash, profile, active_symbols, len(real_positions))
             self._export_public_metrics(
                 now_ms=now_ms,
                 equity=total_eq,
                 avail_cash=avail_cash,
                 profile=profile,
-                real_positions={},
+                real_positions=real_positions,
                 mark_prices=mark_prices,
                 stop_symbols=set(),
             )
@@ -802,7 +806,7 @@ class PortfolioRunner:
             open_orders = self.gateway.get_open_orders()
             stops_by_sym: dict[str, list[dict[str, Any]]] = {}
             for o in open_orders:
-                if o.get("is_stop"):
+                if o["symbol"] in real_positions and protects_position(o, real_positions[o["symbol"]]):
                     stops_by_sym.setdefault(o["symbol"], []).append(o)
 
             for sym, pinfo in real_positions.items():
@@ -829,7 +833,8 @@ class PortfolioRunner:
                     if abs(desired_stop - curr_stop_px) > px_mark * 0.005:
                         needs_replace = True
                 if needs_replace:
-                    self.gateway.cancel_all_orders(sym)
+                    if existing_stops:
+                        self.gateway.cancel_all_orders(sym)
                     self.gateway.place_protective_stop(
                         symbol=sym,
                         position_side=side,

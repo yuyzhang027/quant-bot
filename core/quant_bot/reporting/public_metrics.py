@@ -5,6 +5,8 @@ import math
 import os
 import re
 import time
+from collections import deque
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -266,31 +268,29 @@ class PublicMetricsRecorder:
         self._load_anchors()
 
     def _load_anchors(self) -> None:
-        rows = self.load_series()
-        if rows:
-            self._last_recorded_ms = int(rows[-1].get("ts", 0))
-            for r in rows:
-                bp = float(r.get("btc_price", 0.0) or 0.0)
-                if bp > 0.0:
-                    self._btc_anchor_price = bp
-                    break
+        # The BTC baseline belongs to the whole run, not the display window.
+        for row in self._iter_points():
+            self._last_recorded_ms = int(row.get("ts", 0))
+            if self._btc_anchor_price <= 0:
+                self._btc_anchor_price = float(row.get("btc_price") or 0)
 
-    def load_series(self) -> list[dict[str, Any]]:
+    def _iter_points(self) -> Iterator[dict[str, Any]]:
         if not self.jsonl_path.exists():
-            return []
-        rows: list[dict[str, Any]] = []
+            return
         with self.jsonl_path.open("r", encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
                 if not line:
                     continue
                 try:
-                    rows.append(json.loads(line))
-                except Exception:
+                    point = json.loads(line)
+                except json.JSONDecodeError:
                     continue
-        if len(rows) > self.max_points:
-            rows = rows[-self.max_points :]
-        return rows
+                if isinstance(point, dict):
+                    yield point
+
+    def load_series(self) -> list[dict[str, Any]]:
+        return list(deque(self._iter_points(), maxlen=self.max_points))
 
     def should_record(self, now_ms: int) -> bool:
         if self._last_recorded_ms <= 0:
