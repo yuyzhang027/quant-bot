@@ -132,3 +132,17 @@ def test_full_period_drawdown_survives_downsampling(tmp_path):
     assert len(series) < 749
     assert series[-1]["ts"] == T + 748 * HOUR
     assert series[-1]["btc"] == 748
+
+
+def test_demo_scorecard_is_labelled_and_matches_fixture():
+    from integrations.publisher.delayed import ROOT
+    from integrations.publisher.scorecard import scorecard
+
+    data = json.loads((ROOT / "dashboard/data/metrics.sample.json").read_text())
+    assert data["mode"] == "sample"
+    assert data["snapshot"]["positions"] == data["history"][-1]["positions"]
+    assert data["max_dd"] == max(p["dd"] for p in data["series"])
+    assert "非实盘" in scorecard(data)
+    assert (
+        scorecard(data) == (ROOT / "dashboard/scorecard.sample.svg").read_text().strip()
+    )
