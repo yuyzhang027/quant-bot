@@ -1,136 +1,148 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quant Bot — 100U Live Public Dashboard</title>
-  <link rel="stylesheet" href="./assets/styles.css" />
-</head>
-<body>
-  <div class="container">
-    <header class="topbar">
-      <div>
-        <div class="title-row">
-          <h1 id="project-name">Quant Bot 100U Live</h1>
-          <span class="badge badge-version" id="version-badge">v0.1.0</span>
-          <span class="badge badge-mode" id="mode-badge">PAPER</span>
-          <span class="badge badge-sample hidden" id="sample-badge">SAMPLE DATA</span>
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%230073eb'/%3E%3Cpath d='M7 24h7v-7h8v-6h7' stroke='%23ffffff' fill='none' stroke-width='3.5'/%3E%3C/svg%3E"
+    />
+    <title>100U 起步，从零做量化</title>
+    <link rel="stylesheet" href="./assets/styles.css" />
+    <script defer src="./assets/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav class="wrap">
+        <a class="brand" href="./" aria-label="100U 起步，从零做量化">
+          <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#14161b" />
+            <path
+              d="M6 23 13 16 18 20 29 9"
+              stroke="white"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2.6"
+            />
+            <circle cx="29" cy="9" r="3.7" fill="#47a1ff" />
+          </svg>
+          <strong>100U</strong><span>从零做量化</span>
+        </a>
+        <div class="row">
+          <a href="#events-panel">仓位记录</a>
+          <a class="repo" href="https://github.com/yuyzhang027/quant-bot">GitHub ↗</a>
         </div>
-        <p class="subtitle">
-          Deterministic 3-Engine All-Weather Strategy (CTA TSMOM + XSMOM + Funding Carry) &middot; Sanitized Push-Only Feed
-        </p>
-      </div>
-      <div class="status-meta">
-        <div>Updated (UTC): <strong id="updated-at">--</strong></div>
-        <div class="status-pills">
-          <span class="pill" id="stop-coverage-pill">Stop Coverage: --</span>
-          <span class="pill" id="run-state-pill">Engine: ACTIVE</span>
-        </div>
-      </div>
+      </nav>
     </header>
-
-    <section class="kpi-grid">
-      <div class="card kpi-card">
-        <div class="kpi-label">Live Equity</div>
-        <div class="kpi-value" id="kpi-equity">$--</div>
-        <div class="kpi-sub" id="kpi-initial">Initial: $100.00</div>
-      </div>
-      <div class="card kpi-card">
-        <div class="kpi-label">Total Return vs BTC</div>
-        <div class="kpi-value" id="kpi-return">--%</div>
-        <div class="kpi-sub" id="kpi-btc-alpha">BTC: --% | Alpha: --%</div>
-      </div>
-      <div class="card kpi-card">
-        <div class="kpi-label">Drawdown (Curr / Max)</div>
-        <div class="kpi-value" id="kpi-dd">--%</div>
-        <div class="kpi-sub" id="kpi-sharpe">Annualized Sharpe: --</div>
-      </div>
-      <div class="card kpi-card">
-        <div class="kpi-label">Capital Tier</div>
-        <div class="kpi-value" id="kpi-tier">--</div>
-        <div class="tier-progress-track">
-          <div class="tier-progress-fill" id="tier-progress-fill"></div>
-        </div>
-        <div class="kpi-sub" id="kpi-tier-sub">Progress to next tier: --%</div>
-      </div>
-      <div class="card kpi-card">
-        <div class="kpi-label">Execution Quality</div>
-        <div class="kpi-value" id="kpi-maker">--%</div>
-        <div class="kpi-sub" id="kpi-netting">Maker Ratio | Netting Saved: $--</div>
-      </div>
-      <div class="card kpi-card">
-        <div class="kpi-label">Exposure &amp; Free Margin</div>
-        <div class="kpi-value" id="kpi-exposure">--%</div>
-        <div class="kpi-sub" id="kpi-free-margin">Net: --% | Free Margin: --%</div>
-      </div>
-    </section>
-
-    <section class="charts-grid">
-      <div class="card chart-card">
-        <div class="card-header">
-          <h2>Cumulative Return (%) — Strategy vs BTC Buy-and-Hold</h2>
-          <div class="legend">
-            <span class="legend-item"><i class="dot dot-strat"></i>Strategy</span>
-            <span class="legend-item"><i class="dot dot-btc"></i>BTC Benchmark</span>
+    <main class="wrap">
+      <div id="message" role="status">正在读取延迟快照…</div>
+      <div id="journal" hidden>
+        <div class="headline">
+          <div class="row"><span id="days"></span><span id="mode"></span><span id="state"></span></div>
+          <div class="row">
+            <span id="stamp"></span
+            ><button id="refresh" aria-label="刷新快照">
+              <svg
+                viewBox="0 0 24 24"
+                width="17"
+                height="17"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              >
+                <path d="M20 11A8 8 0 1 0 18 17M20 4v7h-7" />
+              </svg>
+            </button>
           </div>
         </div>
-        <div id="return-chart" class="chart-box"></div>
-      </div>
+        <div class="grid">
+          <section class="performance">
+            <div class="balance">
+              <div>
+                <h1>账户权益</h1>
+                <b id="equity"></b><span class="currency">USDT</span>
+              </div>
+              <div class="gain"><b id="ret"></b><span id="pnl"></span></div>
+            </div>
+            <div class="toolbar">
+              <div id="metric" class="controls" aria-label="曲线类型">
+                <button data-key="ret" aria-pressed="true">收益</button
+                ><button data-key="dd" aria-pressed="false">回撤</button>
+              </div>
+              <div id="window" class="controls" aria-label="时间范围">
+                <button data-key="1">1 日</button><button data-key="7">1 周</button
+                ><button data-key="30">1 月</button><button data-key="0" aria-pressed="true">全部</button>
+              </div>
+            </div>
+            <div id="chart" tabindex="0" aria-label="收益曲线，可用左右方向键逐点查看"></div>
+            <div class="legend">
+              <span id="primary"></span
+              ><button id="benchmark" aria-pressed="true" title="显示或隐藏 BTC 基准"></button
+              ><small id="asof"></small>
+            </div>
 
-      <div class="card chart-card">
-        <div class="card-header">
-          <h2>Underwater Drawdown (%)</h2>
-          <span class="card-hint">Peak-to-trough decline over time</span>
+            <div class="metrics">
+              <div><span>最大回撤</span><b id="maxdd"></b></div>
+              <div><span>相对 BTC</span><b id="alpha"></b></div>
+              <div><span>可用保证金占比</span><b id="free"></b></div>
+            </div>
+          </section>
+          <section>
+            <div class="section-title">
+              <h2>持仓</h2>
+              <span id="count"></span>
+            </div>
+            <div id="positions"></div>
+            <p class="note">近 24 小时仓位权重 · 较上期变化（百分点）</p>
+            <h3>多空敞口</h3>
+            <div class="exposure">
+              <div><span>总敞口</span><b id="gross"></b></div>
+              <div><span>净敞口</span><b id="net"></b></div>
+            </div>
+            <div id="split" aria-hidden="true"></div>
+            <div class="sides">
+              <span>多头 <b id="long"></b></span><span>空头 <b id="short"></b></span>
+            </div>
+          </section>
+          <section id="events-panel">
+            <div class="section-title">
+              <h2>仓位记录</h2>
+              <select id="filter" aria-label="按币种筛选">
+                <option value="">全部币种</option>
+              </select>
+            </div>
+            <div class="timeline-head">
+              <span>时间 (UTC)</span><span>币种</span><span>变化</span><span>前后权重</span>
+            </div>
+            <div id="events"></div>
+            <button id="more" hidden>显示更多 ↓</button>
+            <p class="note">
+              按相邻快照比较，显示持仓出现、消失、反向及 ≥ 0.5
+              个百分点的权重变化。快照之间的交易可能未被记录。
+            </p>
+          </section>
+          <section>
+            <div class="section-title">
+              <h2>策略配置</h2>
+              <span id="tier"></span>
+            </div>
+            <div id="weights"></div>
+
+            <div class="detail"><span>Maker 成交额占比</span><b id="maker"></b></div>
+            <div class="detail"><span>初始权益</span><b id="initial"></b></div>
+            <div class="detail"><span>运行版本</span><b id="version"></b></div>
+          </section>
         </div>
-        <div id="drawdown-chart" class="chart-box"></div>
       </div>
-    </section>
-
-    <section class="bottom-grid">
-      <div class="card">
-        <div class="card-header">
-          <h2>Three-Engine Target Allocation</h2>
-          <span class="card-hint">Adaptive by Capital Tier</span>
-        </div>
-        <div id="engine-bars" class="engine-bars"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h2>Open Positions (Sanitized)</h2>
-          <span class="card-hint">Direction &amp; Weight % only (no qty / order IDs / liq price)</span>
-        </div>
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Symbol</th>
-              <th>Side</th>
-              <th>Weight</th>
-              <th>Unrealized</th>
-              <th>Exchange Stop</th>
-            </tr>
-          </thead>
-          <tbody id="positions-body">
-            <tr><td colspan="5" class="muted">Loading...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="card changelog-card">
-      <div class="card-header">
-        <h2>AI-Assisted Iteration Changelog</h2>
-        <span class="card-hint">Deterministic code milestones only; zero LLM live trade execution</span>
-      </div>
-      <div id="changelog-list" class="changelog-list"></div>
-    </section>
-
-    <footer class="footer">
-      <span>Open-source research &amp; engineering log. Not financial advice.</span>
-      <span>Zero credentials, host IPs, or account identifiers are exposed in this static feed.</span>
-    </footer>
-  </div>
-
-  <script src="./assets/app.js"></script>
-</body>
+      <footer>
+        100U 量化实验 · 权益含浮盈亏，出入金会影响收益。BTC
+        基准采用同期标记价格变化。仅供研究，不构成投资建议。<a
+          href="https://github.com/yuyzhang027/quant-bot/blob/master/config/changelog.json"
+          >版本记录</a
+        ><a id="demo" href="?demo=1">查看示例</a>
+      </footer>
+    </main>
+  </body>
 </html>
