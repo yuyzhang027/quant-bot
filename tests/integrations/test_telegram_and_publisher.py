@@ -75,3 +75,9 @@ def test_static_metrics_publisher_writes_sanitized_and_blocks_secrets(tmp_path: 
     }
     with pytest.raises(ValueError, match="Forbidden field"):
         pub.publish(leaky_payload, push_git=False)
+
+
+def test_direct_git_push_cannot_bypass_delay(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="disabled"):
+        StaticMetricsPublisher(tmp_path / "out").publish({}, push_git=True)
+    assert not (tmp_path / "out").exists()
