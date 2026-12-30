@@ -1,8 +1,11 @@
 import json
+import subprocess
+from xml.etree import ElementTree
 
 import pytest
 
 from integrations.publisher.delayed import HOUR, collect
+from integrations.publisher.pages import build_site, push_site
 
 T = 1_800_000_000_000
 TAG = "binance_live"
@@ -146,3 +149,35 @@ def test_demo_scorecard_is_labelled_and_matches_fixture():
     assert (
         scorecard(data) == (ROOT / "dashboard/scorecard.sample.svg").read_text().strip()
     )
+
+
+def test_publish_only_static_assets_and_retry(tmp_path):
+    remote = tmp_path / "test.git"
+    subprocess.run(["git", "init", "-q", "--bare", remote], check=True)
+    cache = tmp_path / "private"
+    snapshot(tmp_path, T)
+    collect(tmp_path, cache, TAG, T)
+    snapshot(tmp_path, T + HOUR, side="SHORT")
+
+    for i, step in enumerate([1, 1, 2]):
+        feed = collect(tmp_path, cache, TAG, T + step * HOUR)
+        folder = tmp_path / str(i)
+        build_site(folder, feed)
+        ElementTree.parse(folder / "scorecard.svg")
+        (folder / "private.txt").write_text("sensitive")
+        push_site(folder, str(remote))
+
+    def git(*args):
+        return subprocess.check_output(["git", "-C", remote, *args], text=True).strip()
+
+    assert git("rev-list", "--count", "gh-pages") == "2"
+    assert set(git("ls-tree", "-r", "--name-only", "gh-pages").splitlines()) == {
+        ".nojekyll",
+        "index.html",
+        "assets/app.js",
+        "assets/styles.css",
+        "scorecard.svg",
+        "data/feed.json",
+        "data/metrics.sample.json",
+    }
+    assert "SHORT" in git("show", "gh-pages:data/feed.json")

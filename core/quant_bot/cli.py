@@ -356,7 +356,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_exp.add_argument("--venue", choices=["binance", "hyperliquid"], default=None)
     p_exp.add_argument("--mode", choices=["paper", "testnet", "live"], default=None)
     p_exp.add_argument("--output", default=None, help="Target JSON path")
-    p_exp.add_argument("--push", action="store_true", help="Disabled. Use integrations.publisher.delayed instead")
+    p_exp.add_argument("--push", action="store_true", help="Disabled. Use integrations.publisher.pages instead")
     p_exp.set_defaults(func=_cmd_export_metrics)
 
     p_tg = sub.add_parser("telegram-test", help="Send a test Telegram message using .env settings")

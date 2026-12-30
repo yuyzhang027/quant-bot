@@ -33,5 +33,5 @@ class StaticMetricsPublisher:
 
     def publish(self, payload: dict[str, Any], *, push_git: bool = False) -> Path:
         if push_git:
-            raise ValueError("Direct Git publication disabled. Use integrations.publisher.delayed.")
+            raise ValueError("Direct Git publication disabled. Use integrations.publisher.pages.")
         return self.write_snapshot(payload)

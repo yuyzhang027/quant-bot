@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
-# Push-only sanitized dashboard metrics export helper.
-# Uses QUANT_BOT_ROOT (or repo root) and exports allowlisted JSON via `quant-bot export-metrics`.
-
-ROOT_DIR="${QUANT_BOT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
-cd "$ROOT_DIR"
-
-exec quant-bot export-metrics "$@"
+umask 077
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+export PYTHONPATH="$PWD/core:$PWD"
+export GIT_TERMINAL_PROMPT=0
+exec "${PYTHON:-python3}" -m integrations.publisher.pages "$@"
