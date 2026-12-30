@@ -18,6 +18,7 @@ from quant_bot.adapters.binance import BinanceAPIError
 from quant_bot.adapters.factory import RunMode, VenueType, build_gateway
 from quant_bot.core.config import BotConfig, EnvSettings
 from quant_bot.core.models import Side, SymbolSpec
+from quant_bot.engine.flatten import reconcile_exits
 from quant_bot.portfolio.risk_manager import round_price_to_tick
 
 
@@ -88,6 +89,7 @@ class WatchdogDaemon:
             confirm_live=(mode == "live" and env.allow_live_trading),
         )
         self.specs: dict[str, SymbolSpec] = {}
+        self.pending_exits: dict[str, str] = {}
         self.last_digest_utc_day: int = 0
         self._stop_requested: bool = False
         self._load_wd_state()
@@ -100,6 +102,7 @@ class WatchdogDaemon:
             return
         with self.wd_state_path.open("r", encoding="utf-8") as f:
             raw = json.load(f)
+        self.pending_exits = dict(raw.get("pending_exits", {}))
         self.last_digest_utc_day = int(raw.get("last_digest_utc_day", 0))
 
     def _save_wd_state(self) -> None:
@@ -110,6 +113,7 @@ class WatchdogDaemon:
                 {
                     "updated_at_utc": int(time.time() * 1000),
                     "last_digest_utc_day": self.last_digest_utc_day,
+                    "pending_exits": self.pending_exits,
                 },
                 f,
                 indent=2,
@@ -235,19 +239,18 @@ class WatchdogDaemon:
         tier_dd_limit = float(hb_data.get("max_drawdown_kill_switch_pct", 0.0) or 0.0) / 100.0
         base_limit = tier_dd_limit if tier_dd_limit > 0.0 else self.config.risk.max_drawdown_pct
         catastrophic_limit = base_limit + 0.03
-        if positions and dd_ratio >= catastrophic_limit:
-            for sym, pinfo in list(positions.items()):
-                spec = self.specs.get(sym)
-                if spec:
-                    close_side = "SELL" if pinfo["side"] == "LONG" else "BUY"
-                    self.gateway.cancel_all_orders(sym)
-                    self.gateway.place_market_order(
-                        sym, close_side, float(pinfo["qty"]), spec, reduce_only=True
-                    )
-            actions_taken.append("EMERGENCY_CATASTROPHIC_FLATTEN")
+        # Give a healthy, already halted runner ownership of its pending exits.
+        runner_exiting = not hb_stale and hb_data.get("kill_switch_active")
+        if self.pending_exits and not positions:
+            self.pending_exits.clear()
+            self._save_wd_state()
+        if not runner_exiting and positions and dd_ratio >= catastrophic_limit:
+            positions = reconcile_exits(
+                self.gateway, self.specs, positions, self.pending_exits, self._save_wd_state, self.logger
+            )
+            actions_taken.append("EMERGENCY_FLATTEN_PENDING" if positions else "EMERGENCY_CATASTROPHIC_FLATTEN")
             self._alert(
-                f"CATASTROPHIC BACKSTOP TRIGGERED: DD={dd_ratio:.1%} >= {catastrophic_limit:.1%}. "
-                f"Flattened all open positions!"
+                f"CATASTROPHIC BACKSTOP: DD={dd_ratio:.1%}. Remaining positions={len(positions)}."
             )
 
         # 4. Daily Health Digest
