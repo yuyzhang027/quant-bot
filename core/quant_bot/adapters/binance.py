@@ -54,14 +54,38 @@ class BinanceFuturesClient:
         self.api_key = api_key
         self.api_secret = api_secret
         self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
         self.max_retries = max_retries
-        self._client = httpx.Client(
-            base_url=self.base_url,
-            timeout=timeout,
-            headers={"X-MBX-APIKEY": self.api_key},
-        )
+        self._client = self._build_client()
         self._time_offset_ms = 0
         self.sync_server_time()
+
+    def _build_client(self) -> httpx.Client:
+        return httpx.Client(
+            base_url=self.base_url,
+            timeout=self.timeout,
+            headers={"X-MBX-APIKEY": self.api_key},
+            limits=httpx.Limits(
+                max_connections=20,
+                max_keepalive_connections=5,
+                keepalive_expiry=30.0,
+            ),
+        )
+
+    def reset_client(self) -> None:
+        """Close and recreate the underlying httpx.Client to clear leaked proxy pool slots."""
+        old = self._client
+        if isinstance(getattr(old, "_transport", None), httpx.MockTransport):
+            return
+        if type(old).__name__ != "Client":
+            return
+        new_client = self._build_client()
+        self._client = new_client
+        if new_client is not old:
+            try:
+                old.close()
+            except Exception:
+                pass
 
     def close(self) -> None:
         self._client.close()
@@ -73,12 +97,23 @@ class BinanceFuturesClient:
         self.close()
 
     def sync_server_time(self) -> int:
-        resp = self._client.get("/fapi/v1/time")
-        resp.raise_for_status()
-        server_time = int(resp.json()["serverTime"])
-        local_time = int(time.time() * 1000)
-        self._time_offset_ms = server_time - local_time
-        return self._time_offset_ms
+        last_exc: Exception | None = None
+        for attempt in range(self.max_retries):
+            try:
+                resp = self._client.get("/fapi/v1/time")
+                resp.raise_for_status()
+                server_time = int(resp.json()["serverTime"])
+                local_time = int(time.time() * 1000)
+                self._time_offset_ms = server_time - local_time
+                return self._time_offset_ms
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                last_exc = exc
+                self.reset_client()
+                if attempt == self.max_retries - 1:
+                    raise
+                time.sleep(0.8 * (2**attempt))
+        assert last_exc is not None
+        raise last_exc
 
     def _signed_request(
         self,
@@ -105,6 +140,8 @@ class BinanceFuturesClient:
                 resp = self._client.request(method_up, url)
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 last_exc = exc
+                # Drop leaked proxy/TLS pool slots (e.g. httpcore TunnelHTTPConnection start_tls EOF)
+                self.reset_client()
                 if method_up != "GET" or attempt == self.max_retries - 1:
                     raise
                 time.sleep(0.8 * (2**attempt))
