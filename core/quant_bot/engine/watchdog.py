@@ -91,6 +91,7 @@ class WatchdogDaemon:
         self.specs: dict[str, SymbolSpec] = {}
         self.pending_exits: dict[str, str] = {}
         self.last_digest_utc_day: int = 0
+        self._consecutive_upstream_timeouts: int = 0
         self._stop_requested: bool = False
         self._load_wd_state()
 
@@ -152,22 +153,48 @@ class WatchdogDaemon:
             equity, avail = self.gateway.get_balances()
             positions = self.gateway.get_open_positions()
             open_orders = self.gateway.get_open_orders()
+            self._consecutive_upstream_timeouts = 0
         except (BinanceAPIError, httpx.TimeoutException, httpx.TransportError) as exc:
             is_upstream = isinstance(exc, (httpx.TimeoutException, httpx.TransportError)) or (
                 isinstance(exc, BinanceAPIError) and exc.is_upstream_timeout
             )
             if is_upstream:
+                self._consecutive_upstream_timeouts += 1
+                for attr in ("client", "market"):
+                    sub = getattr(self.gateway, attr, None)
+                    if sub is not None and hasattr(sub, "reset_client"):
+                        sub.reset_client()
                 self.logger.warning(
-                    "Upstream exchange timeout during watchdog audit; skipping restart checks: %s",
+                    "Upstream exchange timeout during watchdog audit (#%d); skipping restart checks: %s (%s)",
+                    self._consecutive_upstream_timeouts,
+                    type(exc).__name__,
                     exc,
                 )
+                actions_out = ["SKIPPED_UPSTREAM_TIMEOUT"]
+                if self._consecutive_upstream_timeouts >= 3:
+                    hb_note = ""
+                    if self.heartbeat_path.exists():
+                        try:
+                            hb_ts = int(json.loads(self.heartbeat_path.read_text(encoding="utf-8")).get("timestamp_ms", 0))
+                            hb_age_s = max(0.0, (now_ms - hb_ts) / 1000.0)
+                            if hb_age_s > self.config.watchdog.max_heartbeat_age_seconds:
+                                hb_note = f" | TRADER HEARTBEAT STALE ({hb_age_s:.0f}s)"
+                        except Exception:
+                            pass
+                    self._alert(
+                        f"UPSTREAM TIMEOUT x{self._consecutive_upstream_timeouts}: "
+                        f"{type(exc).__name__} ({exc}){hb_note}",
+                        throttle_key="upstream_timeout",
+                    )
+                    actions_out.append("ALERT_UPSTREAM_TIMEOUT")
                 self._write_wd_heartbeat(status="upstream_timeout")
                 return {
                     "timestamp_ms": now_ms,
                     "venue": self.venue,
                     "mode": self.mode,
                     "upstream_timeout": True,
-                    "actions_taken": ["SKIPPED_UPSTREAM_TIMEOUT"],
+                    "consecutive_upstream_timeouts": self._consecutive_upstream_timeouts,
+                    "actions_taken": actions_out,
                 }
             raise
 

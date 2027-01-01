@@ -32,7 +32,33 @@ class BinanceMarketData:
 
     def __init__(self, base_url: str = FAPI_PUBLIC_URL, timeout: float = 15.0) -> None:
         self.base_url = base_url.rstrip("/")
-        self._client = httpx.Client(base_url=self.base_url, timeout=timeout)
+        self.timeout = timeout
+        self._client = self._build_client()
+
+    def _build_client(self) -> httpx.Client:
+        return httpx.Client(
+            base_url=self.base_url,
+            timeout=self.timeout,
+            limits=httpx.Limits(
+                max_connections=20,
+                max_keepalive_connections=5,
+                keepalive_expiry=30.0,
+            ),
+        )
+
+    def reset_client(self) -> None:
+        old = self._client
+        if isinstance(getattr(old, "_transport", None), httpx.MockTransport):
+            return
+        if type(old).__name__ != "Client":
+            return
+        new_client = self._build_client()
+        self._client = new_client
+        if new_client is not old:
+            try:
+                old.close()
+            except Exception:
+                pass
 
     def close(self) -> None:
         self._client.close()
@@ -56,6 +82,8 @@ class BinanceMarketData:
                 return resp.json()
             except Exception as exc:
                 last_err = exc
+                if isinstance(exc, (httpx.TimeoutException, httpx.TransportError)):
+                    self.reset_client()
                 if attempt < retries - 1:
                     time.sleep(0.8 * (attempt + 1))
         raise RuntimeError(f"GET {path} failed after {retries} retries: {last_err}")
